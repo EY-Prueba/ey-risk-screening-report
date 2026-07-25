@@ -1,0 +1,1132 @@
+{
+  "info": {
+    "_postman_id": "baef0d06-8e73-4821-ae21-90b90d6519f1",
+    "name": "EY Risk Screening",
+    "description": "Colección ejecutable para validar autenticación, salud, CRUD de proveedores y screenings contra Offshore Leaks, World Bank y OFAC.\n\nAntes de ejecutar:\n1. Importa también el environment EY Risk Screening - Dev.\n2. Completa userName y password en el environment.\n3. Selecciona el environment.\n4. Ejecuta la colección en orden.\n\nLa colección crea un proveedor temporal, realiza las pruebas y lo elimina al final. No exportes credenciales, JWT ni secretos.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://ca-ey-risk-screening-api-dev.purplebeach-4fc14fd9.chilecentral.azurecontainerapps.io",
+      "type": "string"
+    },
+    {
+      "key": "userName",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "supplierId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "screeningRunId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "testTaxId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Health",
+      "description": "Endpoints públicos para verificar liveness y readiness.",
+      "item": [
+        {
+          "name": "Liveness",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/health/live",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health",
+                "live"
+              ]
+            },
+            "description": "Comprueba que el proceso de la API está activo.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"El servicio está saludable\", function () { const json = pm.response.json(); pm.expect(json.status).to.eql(\"Healthy\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Readiness",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/health/ready",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health",
+                "ready"
+              ]
+            },
+            "description": "Comprueba que la API y sus dependencias necesarias están listas.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"El servicio está saludable\", function () { const json = pm.response.json(); pm.expect(json.status).to.eql(\"Healthy\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - Autenticación",
+      "item": [
+        {
+          "name": "Login correcto",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Inicia sesión y guarda accessToken automáticamente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userName\": \"{{userName}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const userName = pm.variables.get(\"userName\");",
+                  "const password = pm.variables.get(\"password\");",
+                  "if (!userName || !password) { throw new Error(\"Completa userName y password en el environment antes de ejecutar el login.\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Login exitoso\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Devuelve un token Bearer\", function () {",
+                  "  pm.expect(json.accessToken).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(json.tokenType).to.eql(\"Bearer\");",
+                  "  pm.expect(json.expiresAtUtc).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.collectionVariables.set(\"accessToken\", json.accessToken);",
+                  "if (pm.environment && pm.environment.name) {",
+                  "  pm.environment.set(\"accessToken\", json.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login con credenciales inválidas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Ejemplo controlado de respuesta 401.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userName\": \"usuario-invalido\",\n  \"password\": \"CredencialInvalida!123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Credenciales inválidas devuelven 401\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"La respuesta usa ProblemDetails\", function () { const json = pm.response.json(); pm.expect(json.status).to.eql(401); pm.expect(json.title).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Proveedores",
+      "item": [
+        {
+          "name": "Listar proveedores",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/suppliers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "suppliers"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "lastEditedAtUtc"
+                },
+                {
+                  "key": "sortDirection",
+                  "value": "desc"
+                }
+              ]
+            },
+            "description": "Listado paginado ordenado por última edición."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Listado obtenido\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"La colección usa un token Bearer\", function () { pm.expect(pm.variables.get(\"accessToken\")).to.be.a(\"string\").and.not.empty; });",
+                  "pm.test(\"La respuesta tiene paginación\", function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.items).to.be.an(\"array\");",
+                  "  pm.expect(json.page).to.be.a(\"number\");",
+                  "  pm.expect(json.pageSize).to.be.a(\"number\");",
+                  "  pm.expect(json.totalCount).to.be.a(\"number\");",
+                  "  pm.expect(json.totalPages).to.be.a(\"number\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear proveedor temporal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/suppliers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "suppliers"
+              ]
+            },
+            "description": "Genera un Tax ID temporal de 11 dígitos y guarda supplierId.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legalName\": \"QA EY POSTMAN {{testTaxId}}\",\n  \"commercialName\": \"QA Postman\",\n  \"taxId\": \"{{testTaxId}}\",\n  \"phoneNumber\": \"+51 999 999 999\",\n  \"email\": \"qa.{{testTaxId}}@example.com\",\n  \"website\": \"https://example.com\",\n  \"physicalAddress\": \"Av. Prueba 123, Lima\",\n  \"country\": \"Perú\",\n  \"annualBillingUsd\": 123456.78\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix = Date.now().toString().slice(-9);",
+                  "const taxId = `20${suffix}`;",
+                  "pm.collectionVariables.set(\"testTaxId\", taxId);",
+                  "if (pm.environment && pm.environment.name) {",
+                  "  pm.environment.set(\"testTaxId\", taxId);",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Proveedor creado\", function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Devuelve el proveedor creado\", function () { pm.expect(json.id).to.be.a(\"string\").and.not.empty; pm.expect(json.taxId).to.eql(pm.variables.get(\"testTaxId\")); });",
+                  "pm.collectionVariables.set(\"supplierId\", json.id);",
+                  "if (pm.environment && pm.environment.name) {",
+                  "  pm.environment.set(\"supplierId\", json.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar proveedor temporal",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/suppliers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "suppliers"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                },
+                {
+                  "key": "search",
+                  "value": "{{testTaxId}}"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "lastEditedAtUtc"
+                },
+                {
+                  "key": "sortDirection",
+                  "value": "desc"
+                }
+              ]
+            },
+            "description": "Busca el proveedor recién creado por Tax ID."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Listado obtenido\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"La respuesta tiene paginación\", function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.items).to.be.an(\"array\");",
+                  "  pm.expect(json.page).to.be.a(\"number\");",
+                  "  pm.expect(json.pageSize).to.be.a(\"number\");",
+                  "  pm.expect(json.totalCount).to.be.a(\"number\");",
+                  "  pm.expect(json.totalPages).to.be.a(\"number\");",
+                  "  pm.expect(json.items.some(item => item.taxId === pm.variables.get(\"testTaxId\"))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Obtener proveedor por ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/suppliers/{{supplierId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "suppliers",
+                "{{supplierId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Proveedor obtenido\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"El ID coincide\", function () { const json = pm.response.json(); pm.expect(json.id).to.eql(pm.variables.get(\"supplierId\")); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Actualizar proveedor",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/suppliers/{{supplierId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "suppliers",
+                "{{supplierId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legalName\": \"QA EY POSTMAN {{testTaxId}}\",\n  \"commercialName\": \"QA Postman Actualizado\",\n  \"taxId\": \"{{testTaxId}}\",\n  \"phoneNumber\": \"+51 999 999 999\",\n  \"email\": \"qa.{{testTaxId}}@example.com\",\n  \"website\": \"https://example.com\",\n  \"physicalAddress\": \"Av. Prueba 456, Lima\",\n  \"country\": \"Perú\",\n  \"annualBillingUsd\": 250000.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Proveedor actualizado\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Los datos fueron actualizados\", function () { const json = pm.response.json(); pm.expect(json.commercialName).to.eql(\"QA Postman Actualizado\"); pm.expect(json.annualBillingUsd).to.eql(250000.5); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear proveedor con Tax ID duplicado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/suppliers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "suppliers"
+              ]
+            },
+            "description": "Ejemplo controlado de conflicto 409.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legalName\": \"QA DUPLICADO {{testTaxId}}\",\n  \"commercialName\": \"QA Duplicado\",\n  \"taxId\": \"{{testTaxId}}\",\n  \"phoneNumber\": \"+51 988 888 888\",\n  \"email\": \"duplicado.{{testTaxId}}@example.com\",\n  \"website\": \"https://example.com\",\n  \"physicalAddress\": \"Av. Duplicado 100, Lima\",\n  \"country\": \"Perú\",\n  \"annualBillingUsd\": 1000.0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Tax ID duplicado devuelve 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"La respuesta usa ProblemDetails\", function () { const json = pm.response.json(); pm.expect(json.status).to.eql(409); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Screening",
+      "item": [
+        {
+          "name": "Screening sin coincidencias",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/screenings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "screenings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"entityName\": \"QA EY TEMPORAL 2026\",\n  \"sources\": [\n    \"OffshoreLeaks\",\n    \"WorldBank\",\n    \"Ofac\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"La respuesta corresponde al contrato de screening\", function () { pm.expect([200, 502, 503, 504]).to.include(pm.response.code); });",
+                  "let json = {};",
+                  "try { json = pm.response.json(); } catch (e) {}",
+                  "if (json.runId) {",
+                  "  pm.collectionVariables.set(\"screeningRunId\", json.runId);",
+                  "  if (pm.environment && pm.environment.name) { pm.environment.set(\"screeningRunId\", json.runId); }",
+                  "}",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"El screening contiene estado y fuentes\", function () {",
+                  "    pm.expect(json.status).to.be.oneOf([\"Completed\", \"PartiallyCompleted\", \"Failed\"]);",
+                  "    pm.expect(json.sources).to.be.an(\"array\");",
+                  "    pm.expect(json.totalHits).to.be.a(\"number\");",
+                  "    pm.expect(json.totalReturnedResults).to.be.a(\"number\");",
+                  "    json.sources.forEach(function (source) {",
+                  "      pm.expect(source.source).to.be.a(\"string\");",
+                  "      pm.expect(source.status).to.be.oneOf([\"Succeeded\", \"TimedOut\", \"Unavailable\", \"Failed\"]);",
+                  "      pm.expect(source.hits).to.be.a(\"number\");",
+                  "      pm.expect(source.returnedResults).to.be.a(\"number\");",
+                  "      pm.expect(source.matches).to.be.an(\"array\");",
+                  "    });",
+                  "  });",
+                  "} else {",
+                  "  pm.test(\"El error usa ProblemDetails\", function () { pm.expect(json.status).to.eql(pm.response.code); pm.expect(json.title).to.be.a(\"string\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Screening World Bank",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/screenings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "screenings"
+              ]
+            },
+            "description": "Caso conocido para validar estructura y atributos de World Bank.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"entityName\": \"ERNST & YOUNG LLP\",\n  \"sources\": [\n    \"WorldBank\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"La respuesta corresponde al contrato de screening\", function () { pm.expect([200, 502, 503, 504]).to.include(pm.response.code); });",
+                  "let json = {};",
+                  "try { json = pm.response.json(); } catch (e) {}",
+                  "if (json.runId) {",
+                  "  pm.collectionVariables.set(\"screeningRunId\", json.runId);",
+                  "  if (pm.environment && pm.environment.name) { pm.environment.set(\"screeningRunId\", json.runId); }",
+                  "}",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"El screening contiene estado y fuentes\", function () {",
+                  "    pm.expect(json.status).to.be.oneOf([\"Completed\", \"PartiallyCompleted\", \"Failed\"]);",
+                  "    pm.expect(json.sources).to.be.an(\"array\");",
+                  "    pm.expect(json.totalHits).to.be.a(\"number\");",
+                  "    pm.expect(json.totalReturnedResults).to.be.a(\"number\");",
+                  "  });",
+                  "} else {",
+                  "  pm.test(\"El error usa ProblemDetails\", function () { pm.expect(json.status).to.eql(pm.response.code); pm.expect(json.title).to.be.a(\"string\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Screening Offshore Leaks",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/screenings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "screenings"
+              ]
+            },
+            "description": "Caso conocido con coincidencia exacta y posible coincidencia aproximada.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"entityName\": \"APPLEBY SERVICES (BERMUDA) LTD.\",\n  \"sources\": [\n    \"OffshoreLeaks\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"La respuesta corresponde al contrato de screening\", function () { pm.expect([200, 502, 503, 504]).to.include(pm.response.code); });",
+                  "let json = {};",
+                  "try { json = pm.response.json(); } catch (e) {}",
+                  "if (json.runId) {",
+                  "  pm.collectionVariables.set(\"screeningRunId\", json.runId);",
+                  "  if (pm.environment && pm.environment.name) { pm.environment.set(\"screeningRunId\", json.runId); }",
+                  "}",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"El screening contiene estado y fuentes\", function () {",
+                  "    pm.expect(json.status).to.be.oneOf([\"Completed\", \"PartiallyCompleted\", \"Failed\"]);",
+                  "    pm.expect(json.sources).to.be.an(\"array\");",
+                  "    pm.expect(json.totalHits).to.be.a(\"number\");",
+                  "    pm.expect(json.totalReturnedResults).to.be.a(\"number\");",
+                  "  });",
+                  "} else {",
+                  "  pm.test(\"El error usa ProblemDetails\", function () { pm.expect(json.status).to.eql(pm.response.code); pm.expect(json.title).to.be.a(\"string\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Screening OFAC",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/screenings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "screenings"
+              ]
+            },
+            "description": "Caso conocido para validar resultados OFAC.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"entityName\": \"ALL WIN SHIPPING MANAGEMENT LIMITED\",\n  \"sources\": [\n    \"Ofac\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"La respuesta corresponde al contrato de screening\", function () { pm.expect([200, 502, 503, 504]).to.include(pm.response.code); });",
+                  "let json = {};",
+                  "try { json = pm.response.json(); } catch (e) {}",
+                  "if (json.runId) {",
+                  "  pm.collectionVariables.set(\"screeningRunId\", json.runId);",
+                  "  if (pm.environment && pm.environment.name) { pm.environment.set(\"screeningRunId\", json.runId); }",
+                  "}",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"El screening contiene estado y fuentes\", function () {",
+                  "    pm.expect(json.status).to.be.oneOf([\"Completed\", \"PartiallyCompleted\", \"Failed\"]);",
+                  "    pm.expect(json.sources).to.be.an(\"array\");",
+                  "    pm.expect(json.totalHits).to.be.a(\"number\");",
+                  "    pm.expect(json.totalReturnedResults).to.be.a(\"number\");",
+                  "  });",
+                  "} else {",
+                  "  pm.test(\"El error usa ProblemDetails\", function () { pm.expect(json.status).to.eql(pm.response.code); pm.expect(json.title).to.be.a(\"string\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Screening con tres fuentes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/screenings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "screenings"
+              ]
+            },
+            "description": "Cruce simultáneo contra las tres fuentes. No se exige que todas produzcan hits.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"entityName\": \"ERNST & YOUNG LLP\",\n  \"sources\": [\n    \"OffshoreLeaks\",\n    \"WorldBank\",\n    \"Ofac\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"La respuesta corresponde al contrato de screening\", function () { pm.expect([200, 502, 503, 504]).to.include(pm.response.code); });",
+                  "let json = {};",
+                  "try { json = pm.response.json(); } catch (e) {}",
+                  "if (json.runId) {",
+                  "  pm.collectionVariables.set(\"screeningRunId\", json.runId);",
+                  "  if (pm.environment && pm.environment.name) { pm.environment.set(\"screeningRunId\", json.runId); }",
+                  "}",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"El screening contiene estado y fuentes\", function () {",
+                  "    pm.expect(json.status).to.be.oneOf([\"Completed\", \"PartiallyCompleted\", \"Failed\"]);",
+                  "    pm.expect(json.sources).to.be.an(\"array\");",
+                  "    pm.expect(json.totalHits).to.be.a(\"number\");",
+                  "    pm.expect(json.totalReturnedResults).to.be.a(\"number\");",
+                  "  });",
+                  "} else {",
+                  "  pm.test(\"El error usa ProblemDetails\", function () { pm.expect(json.status).to.eql(pm.response.code); pm.expect(json.title).to.be.a(\"string\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Obtener screening por Run ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/screenings/{{screeningRunId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "screenings",
+                "{{screeningRunId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"screeningRunId\")) { throw new Error(\"No existe screeningRunId. Ejecuta primero una solicitud de screening.\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Screening persistido obtenido\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"El Run ID coincide\", function () { const json = pm.response.json(); pm.expect(json.runId).to.eql(pm.variables.get(\"screeningRunId\")); pm.expect(json.sources).to.be.an(\"array\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Screening sin fuentes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/screenings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "screenings"
+              ]
+            },
+            "description": "Ejemplo controlado de validación 400.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"entityName\": \"Entidad de prueba\",\n  \"sources\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Screening sin fuentes devuelve 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"La respuesta contiene errores de validación\", function () { const json = pm.response.json(); pm.expect(json.status).to.eql(400); pm.expect(json.errors).to.be.an(\"object\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Limpieza",
+      "description": "Elimina el proveedor temporal creado por la colección.",
+      "item": [
+        {
+          "name": "Eliminar proveedor temporal",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/suppliers/{{supplierId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "suppliers",
+                "{{supplierId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Proveedor eliminado\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comprobar proveedor eliminado",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/suppliers/{{supplierId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "suppliers",
+                "{{supplierId}}"
+              ]
+            },
+            "description": "Confirma que el proveedor eliminado devuelve 404."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"El proveedor eliminado ya no existe\", function () { pm.response.to.have.status(404); });",
+                  "pm.collectionVariables.unset(\"supplierId\");",
+                  "pm.collectionVariables.unset(\"testTaxId\");",
+                  "if (pm.environment && pm.environment.name) {",
+                  "  pm.environment.unset(\"supplierId\");",
+                  "  pm.environment.unset(\"testTaxId\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
