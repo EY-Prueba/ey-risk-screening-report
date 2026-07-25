@@ -513,7 +513,7 @@ Estas opciones son evoluciones razonables para un entorno productivo y no requis
 |---|---|
 | Frontend | <https://ashy-sky-073db3510.7.azurestaticapps.net> |
 | Backend | <https://ca-ey-risk-screening-api-dev.purplebeach-4fc14fd9.chilecentral.azurecontainerapps.io> |
-| Swagger | <https://ca-ey-risk-screening-api-dev.purplebeach-4fc14fd9.chilecentral.azurecontainerapps.io/swagger> |
+| Swagger | <https://ca-ey-risk-screening-api-dev.purplebeach-4fc14fd9.chilecentral.azurecontainerapps.io/swagger/index.html> |
 | Health liveness | <https://ca-ey-risk-screening-api-dev.purplebeach-4fc14fd9.chilecentral.azurecontainerapps.io/health/live> |
 | Health readiness | <https://ca-ey-risk-screening-api-dev.purplebeach-4fc14fd9.chilecentral.azurecontainerapps.io/health/ready> |
 | Repositorio backend | <https://github.com/EY-Prueba/ey-risk-screening-backend> |
